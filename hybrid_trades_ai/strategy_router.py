@@ -110,6 +110,11 @@ def evaluate_candidate(
         raise ValueError("now must be timezone-aware")
     vetoes = _candidate_vetoes(candidate, now, cfg)
     scored = score_evidence(list(candidate.evidence), cfg.scoring, vetoes)
+    if not vetoes and scored.action in {"BUY", "SELL"}:
+        expected = "BUY" if candidate.direction == "BULLISH" else "SELL"
+        if scored.action != expected:
+            vetoes = ("candidate_direction_disagrees_with_scored_evidence",)
+            scored = score_evidence(list(candidate.evidence), cfg.scoring, vetoes)
     return CandidateAssessment(
         strategy=candidate.strategy,
         family=candidate.family,
