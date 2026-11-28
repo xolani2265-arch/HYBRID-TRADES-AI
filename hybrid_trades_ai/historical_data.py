@@ -67,7 +67,7 @@ def _validate_bars(bars: Iterable[dict[str, Any]], symbol: str, timeframe: str) 
         raise HistoricalExportError(f"{symbol} {timeframe}: candle low is inconsistent")
     if (frame[["tick_volume", "spread", "real_volume"]] < 0).any().any():
         raise HistoricalExportError(f"{symbol} {timeframe}: volume/spread cannot be negative")
-    return frame.loc[:, BAR_COLUMNS].copy()
+    return frame.loc[:, list(BAR_COLUMNS)].copy()
 
 
 def export_historical_data(
