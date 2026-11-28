@@ -9,7 +9,7 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 import math
-from typing import Any, Mapping
+from typing import Any
 
 
 class MT5ReadOnlyError(RuntimeError):
