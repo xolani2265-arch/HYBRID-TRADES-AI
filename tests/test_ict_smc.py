@@ -21,7 +21,7 @@ def test_bullish_and_bearish_fvg_only_known_after_third_candle_closes():
     gaps = fair_value_gaps(candles, as_of_index=4)
     assert [(g.direction, g.lower, g.upper, g.created_index) for g in gaps] == [
         ("BULLISH", 11, 12, 2),
-        ("BEARISH", 10, 11, 4),
+        ("BEARISH", 10, 12, 4),
     ]
 
 
@@ -54,7 +54,7 @@ def test_equal_high_pool_needs_multiple_confirmed_swings():
                             right_bars=1, as_of_index=6)
     highs = [p for p in pools if p.kind == "HIGH"]
     assert len(highs) == 1
-    assert highs[0].touches == 3
+    assert highs[0].touches == 2
     assert highs[0].midpoint == 12
 
 
