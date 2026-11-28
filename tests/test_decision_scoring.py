@@ -40,7 +40,7 @@ def test_opposing_categories_reduce_score_and_can_force_wait():
     ])
     assert result.action == "WAIT"
     assert result.direction == "NEUTRAL"
-    assert "directional_margin_too_small" in result.reasons
+    assert "score_below_threshold" in result.reasons
 
 
 def test_hard_veto_always_returns_wait():
