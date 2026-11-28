@@ -1,52 +1,67 @@
 # 714 Method — research implementation specification
 
-## Source interpretation
+## Source and confidence
 
-The user supplied a summary of the Mashaya Mthethwa 714 Method. Publicly circulated descriptions vary, so this implementation records the supplied rules as a configurable research interpretation, not as an official or definitive rulebook.
+Primary source reviewed: the user-supplied video, **“714METHOD EXPLAINED | KIMBERLY”**, published by the 714 Method Official Page on 26 February 2026: https://www.youtube.com/watch?v=-4WTI7TVkag
 
-## Core observation and entry sequence
+This document records what the presenter explains in that video. It is a research interpretation, not an official machine-readable rulebook. The presenter explicitly says he has not calculated a verified probability or guaranteed win rate for the method.
 
-1. Use South African Standard Time (Africa/Johannesburg, UTC+2) for session scheduling.
-2. Observe a selected one-hour window without entering during that window.
-3. Measure the window's direction from its opening price to its closing price.
-4. Wait an additional 15 minutes after the observation hour (the described 15th-candle delay).
-5. The baseline variant looks for an opposite-direction trade after the delay, but only when a lower-timeframe structure break confirms the reversal.
-6. If the window is flat, data is incomplete, the confirmation is absent, or costs are excessive, return WAIT.
-7. No signal is valid before the post-window delay has elapsed.
+## Core concept
 
-## Configurable session schedule (SAST)
+The method is presented as a study of specific price action at specific times and prices. The opening price (OP) is the central reference, described by the presenter as a dealing/execution price. The strategy observes how price behaves relative to that level and looks for a retest and subsequent move. It is not simply a generic indicator-based reversal strategy.
 
-Forex reference windows supplied by the user:
-- 07:00–08:00
-- 13:00–14:00
-- 16:00–17:00
+## Primary Forex window (SAST)
 
-Additional circulated variations (17:00–18:00 and 20:00–21:00) are not enabled by default.
+The presenter identifies 13:00–14:00 South African Standard Time (Africa/Johannesburg, UTC+2) as the most important daily window in this explanation.
 
-Synthetic reference start hours supplied by the user:
-- 09:00
-- 11:00
-- 15:00
-- 18:00
-- 20:00
+1. At 13:00, mark the opening price of the observation period.
+2. Observe price behaviour from 13:00 to 14:00; do not chase moves during the observation period.
+3. At 14:00, assess what happened relative to the opening price and look for a valid execution scenario.
+4. Wait for the relevant retest/price-action behaviour. A clock time alone is not an entry signal.
 
-These synthetic hours are treated as candidate one-hour observation starts only. Their suitability may differ by Deriv synthetic instrument and must be verified with historical data. The schedule is configurable; do not assume all synthetic instruments follow one shared session pattern.
+Other session times circulated elsewhere (including 07:00–08:00 and 16:00–17:00) are not confirmed as equivalent by this video. Keep them disabled until separately sourced and tested.
 
-## Entry variants
+## Three execution scenarios described in the video
 
-The first implementation uses a conservative fade variant:
-- bullish observation hour → seek SELL after delay;
-- bearish observation hour → seek BUY after delay;
-- require a post-window micro-structure break in the fade direction.
+The presenter describes three timing variations:
 
-A future continuation variant can be tested separately. Do not silently combine or switch variants.
+- **Early:** price moves away from the opening price, retests it and resumes the move before the 14:00 execution time.
+- **On-time:** the retest/continuation opportunity develops around the 14:00 execution time.
+- **Delayed:** the expected retest has not yet occurred at 14:00; wait for price to return to the opening price rather than chasing the move.
 
-## Risk and exit interpretation
+The opening-price retest is central to the explanation. The presenter illustrates both bullish and bearish continuation examples and also explains that a change of direction can bring price back to the opening price before a move in the opposite direction.
 
-The supplied notes mention a 50-pip target, break-even after 20 pips and partial profit around 30 pips, but these values are not universal across Forex, metals and synthetic indices. They are deliberately NOT hardcoded. The implementation emits no broker volume and places no orders. Stop and target distances must later be normalized using actual symbol tick size/value, volatility, costs and backtest evidence.
+## Immediate reversals and directional change
 
-The EA will own all final risk checks and trade management. No strategy may override account-level loss limits or the demo-only lock.
+The video discusses immediate reversals: after several days or a period of movement in one direction, the market can change direction unexpectedly and reprice around the opening price. Therefore:
+- Do not assume yesterday's direction must continue.
+- Do not hard-code “bullish observation always means sell” or “bearish observation always means buy”.
+- Classify the observed price path and the actual retest/response at the OP.
+- Require an explicit, testable confirmation rule before any strategy signal is produced.
+- If the behaviour is ambiguous or the retest/confirmation is absent, return WAIT.
 
-## Validation
+The video does not provide a fully formal, unambiguous algorithm for every reversal pattern. Those rules must be specified as hypotheses and tested, not represented as verified teachings.
 
-Test each session and instrument independently. Use timezone-aware historical bars, chronological out-of-sample tests, realistic costs, and demo forward tests. Compare fade entries against continuation and no-trade baselines. Do not infer that an average move or session hour guarantees a future reversal.
+## Target and risk notes
+
+The presenter mentions looking for a 50-pip move and then leaving the market. The video emphasizes reasonable lot sizing, avoiding greed, accepting losses and not increasing size after winning streaks.
+
+A 50-pip target is not portable without a precise instrument-specific pip/tick definition. Do not hard-code it across Forex, metals and Deriv synthetic indices. The presenter does not establish a universal stop-loss formula, fixed risk percentage, or independently verified win rate in this video. These must not be invented.
+
+All future risk sizing and order protection remain under the MQL5 EA's independent controls. This module remains research-only; it cannot place orders or override account-level limits.
+
+## Implementation status and next work
+
+The earlier generic 60-minute observation plus 15-minute delay/fade implementation is not a faithful representation of this video and must not be treated as the definitive 714 rules. Refactor it around:
+- the 13:00 SAST opening-price observation;
+- a 13:00–14:00 observation window;
+- early, on-time and delayed retest scenarios;
+- explicit continuation versus immediate-reversal classification;
+- bounded signal expiry and completed-bar-only evaluation;
+- instrument-specific price units and cost filters.
+
+Other session windows and synthetic-index adaptations require separate evidence. Do not assume that the Forex session rules transfer unchanged to Deriv Synthetic Indices.
+
+## Validation requirements
+
+Test the scenarios separately by symbol and date using chronological historical data, realistic spread/commission/slippage, out-of-sample evaluation and demo forward testing. Report sample size, expectancy after costs, drawdown, trade frequency, adverse/favourable excursion and stability across market regimes. Compare against simple baselines and a no-trade baseline. No profitability or probability claim is allowed without evidence.
