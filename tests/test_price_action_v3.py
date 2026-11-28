@@ -42,9 +42,9 @@ def test_market_structure_excludes_pivot_not_yet_confirmed():
 def test_timeframe_alignment_requires_unanimous_direction():
     bullish = trending_up()
     bearish = frame([
-        (14, 15, 13.5, 14.5), (15, 16, 13, 14), (13, 13.5, 12, 12.5),
-        (12.5, 14, 11, 11.5), (11.5, 12, 10, 10.5), (10.5, 12.5, 9, 9.5),
-        (9.5, 11, 8, 8.5), (8.5, 10, 7, 7.5),
+        (14, 15, 14, 14.5), (15, 16, 13, 14), (13, 13.5, 12, 12.5),
+        (12.5, 14, 13, 13.5), (13.5, 13.8, 10, 10.5), (10.5, 12.5, 11, 12),
+        (12, 12.2, 8, 8.5), (8.5, 10, 9, 9.5),
     ])
     aligned = align_timeframes({"M5": bullish, "M15": bullish}, 1, 1)
     assert aligned.trend == "BULLISH"
