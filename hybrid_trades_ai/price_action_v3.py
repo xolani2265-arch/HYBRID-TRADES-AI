@@ -229,5 +229,12 @@ def align_timeframes(
     else:
         trend = "NEUTRAL"
     aligned = bullish if trend == "BULLISH" else bearish if trend == "BEARISH" else ()
-    conflicting = bearish if trend == "BULLISH" else bullish if trend == "BEARISH" else ()
+    if trend == "BULLISH":
+        conflicting = bearish
+    elif trend == "BEARISH":
+        conflicting = bullish
+    elif bullish and bearish:
+        conflicting = bullish + bearish
+    else:
+        conflicting = ()
     return TimeframeAlignment(trend, aligned, conflicting, neutral)
