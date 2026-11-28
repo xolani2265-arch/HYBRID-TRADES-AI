@@ -116,7 +116,7 @@ def evaluate_gap(
     gap: FairValueGap,
     as_of_index: int | None = None,
 ) -> GapState:
-    """Measure later wick penetration; a close through the far edge invalidates."""
+    """Measure later wick penetration; a wick through the far edge invalidates."""
     validate_candles(candles, 1)
     end = _as_of(candles, as_of_index)
     if gap.created_index < 2 or gap.created_index > end:
@@ -138,8 +138,10 @@ def evaluate_gap(
             )
             filled = max(filled, min(1.0, penetration))
             status = "FILLED" if filled >= 1.0 else "PARTIALLY_FILLED"
-        if (gap.direction == "BULLISH" and close < gap.lower) or (
-            gap.direction == "BEARISH" and close > gap.upper
+        # Invalidation takes precedence over FILLED when the same candle
+        # traverses the entire gap and wicks beyond its far boundary.
+        if (gap.direction == "BULLISH" and low < gap.lower) or (
+            gap.direction == "BEARISH" and high > gap.upper
         ):
             status = "INVALIDATED"
             break
