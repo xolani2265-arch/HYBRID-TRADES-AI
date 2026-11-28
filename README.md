@@ -1,0 +1,53 @@
+# HYBRID TRADES AI
+
+Deriv-focused hybrid trading research and execution system using Python for analysis and MQL5 for MetaTrader 5 execution.
+
+> **Safety status: DEMO ONLY.** Live order execution is not part of the initial release. No strategy is considered profitable until independently validated.
+
+## Architecture
+
+- **Python brain:** market data processing, feature engineering, research, strategy evaluation, probability estimation, logging and model validation.
+- **MQL5 Expert Advisor:** broker-facing execution, position management and independent risk enforcement.
+- **Bridge:** local, authenticated, schema-validated communication between Python and the EA. The bridge protocol will be selected and tested before execution integration.
+- **Research and validation:** reproducible backtests, chronological validation, walk-forward tests and demo forward testing.
+
+## Initial market scope
+
+Deriv MT5 instruments: Synthetic Indices, Forex and Metals. Instruments are discovered from the connected terminal. A symbol is eligible for automated trading only after its specifications and strategy applicability have been validated.
+
+## Non-negotiable safeguards
+
+1. Demo-only operation by default.
+2. The EA independently enforces all risk limits.
+3. Python cannot disable or override EA safety controls.
+4. No martingale, grid recovery or loss-chasing.
+5. No assumption that random-looking synthetic prices are predictable.
+6. No model promotion without out-of-sample and forward validation.
+7. Missing data, stale signals, bridge failures or invalid specifications mean **NO TRADE**.
+8. Credentials and account secrets must never be committed to Git.
+
+## Development status
+
+**Phase 0 — Foundation:** project structure, configuration contract, architecture and test conventions.
+
+**Phase 1 — Connectivity:** read-only Deriv MT5 account, symbol specifications and market data.
+
+**Phase 2 — Research:** data quality, features, baselines and backtesting.
+
+**Phase 3 — Decision engine:** strategy routing, probability calibration and portfolio-level risk checks.
+
+**Phase 4 — Demo execution:** MQL5 EA, bridge, order lifecycle and fault recovery.
+
+**Phase 5 — Validation:** walk-forward, stress tests and sustained demo forward testing.
+
+## Time convention
+
+All internal timestamps are timezone-aware UTC. User-facing logs and reports use South African Standard Time (Africa/Johannesburg, UTC+2). Broker server time must be explicitly converted; it must never be assumed to equal local time.
+
+## Local setup
+
+Use a supported 64-bit Python version compatible with the official MetaTrader5 package and the installed Windows/MT5 environment. Create a virtual environment, install the project in editable mode, then run the test suite. Detailed setup instructions will be added after the connectivity phase is verified.
+
+## Disclaimer
+
+This is experimental software for research and demo testing. It does not guarantee returns and is not authorized for live trading.
