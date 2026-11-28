@@ -26,7 +26,7 @@ def test_detector_waits_for_confirmed_pivot_and_later_retest():
     assert any(s.direction == "BULLISH" and s.breakout_index == 5
                and s.retest_index == 6 for s in signals)
 
-
+        
 def test_backtest_enters_next_open_and_deducts_explicit_costs():
     candles = frame([
         (10, 11, 9, 10), (10, 11, 9, 10), (10, 11, 9, 10),
@@ -35,6 +35,8 @@ def test_backtest_enters_next_open_and_deducts_explicit_costs():
         (10, 11, 9, 10), (10, 11, 9, 10), (10, 11, 9, 10),
         (10, 11, 9, 10), (10, 11, 9, 10), (10, 11, 9, 10),
     ])
+    candles = candles.astype(float)
+
     signal = BreakoutRetestSignal("BULLISH", 10, 10, 12, 2, 1.0, 9.6)
     # Entry next bar at 10; target 11; this bar reaches target.
     candles.loc[13, ["open", "high", "low", "close"]] = [10, 11.2, 9.8, 11]
