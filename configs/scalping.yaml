@@ -1,0 +1,25 @@
+mode: research_only
+
+timeframes:
+  trigger: M1
+  context:
+    - M5
+    - M15
+
+indicators:
+  fast_ema: 9
+  slow_ema: 21
+  rsi_period: 14
+  atr_period: 14
+  breakout_lookback: 5
+
+filters:
+  minimum_bars: 60
+  maximum_spread_to_target: 0.20
+  maximum_signal_age_seconds: 30
+  require_m5_context: true
+  require_m15_context: true
+
+risk:
+  execution_enabled: false
+  live_trading_enabled: false
