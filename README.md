@@ -13,7 +13,12 @@ Deriv-focused hybrid scalping research and execution system using Python for ana
 
 ## Primary trading style: scalping
 
-Scalping is the primary style. The system uses tick-level execution awareness, M1 triggers and M5/M15 context where validated. It remains selective: no-trade is preferred when the estimated edge does not cover transaction costs. See [the scalping specification](docs/SCALPING_SPEC.md). The configurable [714 time-window strategy](docs/714_METHOD_SPEC.md) is also implemented as a separate research-only module.
+Scalping is the primary style. The system uses tick-level execution awareness, M1 triggers and M5/M15 context where validated. It remains selective: no-trade is preferred when the estimated edge does not cover transaction costs.
+
+Strategy research is organized into:
+- [Scalping specification](docs/SCALPING_SPEC.md)
+- [714 time-window method](docs/714_METHOD_SPEC.md)
+- [Price Action, ICT, SMC and other strategy research framework](docs/STRATEGY_RESEARCH_FRAMEWORK.md)
 
 ## Initial market scope
 
