@@ -21,6 +21,7 @@ Strategy research is organized into:
 - [Price Action, ICT, SMC and other strategy research framework](docs/STRATEGY_RESEARCH_FRAMEWORK.md)
 - [Strategy video and PDF research library](docs/STRATEGY_VIDEO_PDF_LIBRARY.md)
 - [Price Action Engine V1 implementation contract](docs/PRICE_ACTION_ENGINE_V1.md)
+- [Price Action Engine V2 implementation contract](docs/PRICE_ACTION_ENGINE_V2.md)
 
 ## Initial market scope
 
