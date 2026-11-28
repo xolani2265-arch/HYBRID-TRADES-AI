@@ -1,10 +1,6 @@
-from dataclasses import replace
-
 import pytest
 
-from hybrid_trades_ai.risk_controller import (
-    RiskConfig, RiskRequest, evaluate_risk,
-)
+from hybrid_trades_ai.risk_controller import RiskConfig, RiskRequest, evaluate_risk
 
 
 def request(**overrides):
