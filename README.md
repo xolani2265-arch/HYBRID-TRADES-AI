@@ -24,6 +24,7 @@ Strategy research is organized into:
 - [Price Action Engine V2 implementation contract](docs/PRICE_ACTION_ENGINE_V2.md)
 - [Price Action Engine V3 implementation contract](docs/PRICE_ACTION_ENGINE_V3.md)
 - [Unified Decision Scoring V4 contract](docs/DECISION_SCORING_V4.md)
+- [Strategy Evaluation and Routing V5 contract](docs/STRATEGY_ROUTER_V5.md)
 
 ## Initial market scope
 
@@ -48,7 +49,7 @@ Deriv MT5 instruments: Synthetic Indices, Forex and Metals. Instruments are disc
 
 **Phase 2 — Research:** data quality, features, baselines and backtesting.
 
-**Phase 3 — Decision engine:** V4 heuristic evidence scoring is implemented research-only; calibrated probability estimation, strategy routing and portfolio-level risk checks remain pending validation.
+**Phase 3 — Decision engine:** V4 heuristic evidence scoring and V5 research-only strategy-family routing are implemented; calibrated probability estimation, portfolio-level risk checks and empirical validation remain pending.
 
 **Phase 4 — Demo execution:** MQL5 EA, bridge, order lifecycle and fault recovery.
 
