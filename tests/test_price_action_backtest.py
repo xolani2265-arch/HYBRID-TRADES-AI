@@ -35,7 +35,7 @@ def test_backtest_enters_next_open_and_deducts_explicit_costs():
         (10, 11, 9, 10), (10, 11, 9, 10), (10, 11, 9, 10),
         (10, 11, 9, 10), (10, 11, 9, 10), (10, 11, 9, 10),
     ])
-    signal = BreakoutRetestSignal("BULLISH", 10, 10, 12, 2, 1.0, 9.5)
+    signal = BreakoutRetestSignal("BULLISH", 10, 10, 12, 2, 1.0, 9.6)
     # Entry next bar at 10; target 11; this bar reaches target.
     candles.loc[13, ["open", "high", "low", "close"]] = [10, 11.2, 9.8, 11]
     cfg = BacktestConfig(target_r=1.0, spread_price=0.1,
