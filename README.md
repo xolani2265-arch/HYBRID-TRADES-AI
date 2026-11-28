@@ -19,6 +19,7 @@ Strategy research is organized into:
 - [Scalping specification](docs/SCALPING_SPEC.md)
 - [714 time-window method](docs/714_METHOD_SPEC.md)
 - [Price Action, ICT, SMC and other strategy research framework](docs/STRATEGY_RESEARCH_FRAMEWORK.md)
+- [Strategy video and PDF research library](docs/STRATEGY_VIDEO_PDF_LIBRARY.md)
 
 ## Initial market scope
 
