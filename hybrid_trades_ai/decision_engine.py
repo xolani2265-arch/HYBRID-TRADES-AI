@@ -98,7 +98,7 @@ def evaluate_market_decision(
     if reasons:
         return DecisionGateAssessment(
             route, "WAIT", "NEUTRAL", estimated_cost, ratio,
-            tuple(dict.fromkeys(reasons + ["market_quality_veto_research_only"]),
+            tuple(dict.fromkeys(reasons + ["market_quality_veto_research_only"])),
         )
     return DecisionGateAssessment(
         route, route.action, route.direction, estimated_cost, ratio,
