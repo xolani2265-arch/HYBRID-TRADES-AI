@@ -27,6 +27,7 @@ Strategy research is organized into:
 - [Strategy Evaluation and Routing V5 contract](docs/STRATEGY_ROUTER_V5.md)
 - [ICT/SMC-inspired Structure Engine V6 contract](docs/ICT_SMC_ENGINE_V6.md)
 - [Unified Market-Quality Decision Engine V7 contract](docs/DECISION_ENGINE_V7.md)
+- [Deriv MT5 read-only data connector V8](docs/MT5_READ_ONLY_V8.md)
 
 ## Initial market scope
 
@@ -47,7 +48,7 @@ Deriv MT5 instruments: Synthetic Indices, Forex and Metals. Instruments are disc
 
 **Phase 0 — Foundation:** project structure, configuration contract, architecture and test conventions.
 
-**Phase 1 — Connectivity:** read-only Deriv MT5 account, symbol specifications and market data.
+**Phase 1 — Connectivity:** V8 read-only Deriv MT5 connector implemented; local terminal smoke test is pending. It reads demo account state, broker-discovered symbols, symbol specifications, ticks and OHLC bars. It exposes no order execution methods.
 
 **Phase 2 — Research:** data quality, features, baselines and backtesting.
 
