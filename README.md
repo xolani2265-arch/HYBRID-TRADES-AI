@@ -1,6 +1,6 @@
 # HYBRID TRADES AI
 
-Deriv-focused hybrid trading research and execution system using Python for analysis and MQL5 for MetaTrader 5 execution.
+Deriv-focused hybrid scalping research and execution system using Python for analysis and MQL5 for MetaTrader 5 execution.
 
 > **Safety status: DEMO ONLY.** Live order execution is not part of the initial release. No strategy is considered profitable until independently validated.
 
@@ -10,6 +10,10 @@ Deriv-focused hybrid trading research and execution system using Python for anal
 - **MQL5 Expert Advisor:** broker-facing execution, position management and independent risk enforcement.
 - **Bridge:** local, authenticated, schema-validated communication between Python and the EA. The bridge protocol will be selected and tested before execution integration.
 - **Research and validation:** reproducible backtests, chronological validation, walk-forward tests and demo forward testing.
+
+## Primary trading style: scalping
+
+Scalping is the primary style. The system uses tick-level execution awareness, M1 triggers and M5/M15 context where validated. It remains selective: no-trade is preferred when the estimated edge does not cover transaction costs. See [the scalping specification](docs/SCALPING_SPEC.md).
 
 ## Initial market scope
 
