@@ -100,3 +100,32 @@ def test_order_block_requires_displacement_and_structure_break():
     # The routine must not invent a block when the source displacement does not qualify.
     assert order_blocks(candles, atr_period=3, minimum_body_atr=10,
                         left_bars=1, right_bars=1) == []
+
+
+def test_order_block_is_last_opposing_candle_before_confirmed_displacement():
+    rows = [
+        (100, 101, 99, 100),
+        (100, 102, 99.5, 101.5),
+        (101, 101.5, 99, 100),
+        (100, 101, 98, 99),
+        (99, 100, 98.5, 99),
+        (99, 100, 98.5, 99),
+        (99, 100, 98.5, 98.8),
+        (99, 105, 99, 104),
+        (104, 105, 103, 104),
+    ]
+    candles = frame(rows)
+    blocks = order_blocks(
+        candles, atr_period=3, minimum_body_atr=1.0,
+        left_bars=1, right_bars=1, search_back_bars=5,
+    )
+    assert len(blocks) == 1
+    assert blocks[0].direction == "BULLISH"
+    assert blocks[0].source_candle_index == 6
+    assert blocks[0].displacement_index == 7
+    assert blocks[0].lower == 98.5
+    assert blocks[0].upper == 100
+    assert order_blocks(
+        candles, atr_period=3, minimum_body_atr=1.0,
+        left_bars=1, right_bars=1, search_back_bars=5, as_of_index=6,
+    ) == []
