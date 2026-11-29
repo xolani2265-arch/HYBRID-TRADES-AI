@@ -29,3 +29,7 @@ models/
 .vscode/
 .DS_Store
 Thumbs.db
+# Local risk protection state - never commit
+data/risk_state/
+*.risk-state.json
+*.risk-state.tmp
