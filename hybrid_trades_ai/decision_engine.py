@@ -1,13 +1,26 @@
-"""V7 market-quality gate around the research strategy router.
 
-This layer rejects stale, costly, unavailable or unverified market conditions.
-It returns research classifications only and is not an execution interface.
+"""Market-quality and persistent-risk gates around the research strategy router.
+
+This module returns research classifications and risk-budget assessments only.
+It does not calculate broker volume, submit orders, or authorize execution.
 """
 from dataclasses import dataclass
 from datetime import datetime
 from math import isfinite
 
-from .strategy_router import RouteAssessment, RouteConfig, StrategyCandidate, route_candidates
+from .risk_controller import (
+    RiskAssessment,
+    RiskConfig,
+    RiskRequest,
+    evaluate_risk_with_persistent_state,
+)
+from .risk_state import RiskStateStore
+from .strategy_router import (
+    RouteAssessment,
+    RouteConfig,
+    StrategyCandidate,
+    route_candidates,
+)
 
 
 @dataclass(frozen=True)
@@ -36,6 +49,20 @@ class DecisionGateAssessment:
     direction: str
     estimated_cost_price: float
     cost_to_target_ratio: float | None
+    reasons: tuple[str, ...]
+
+    @property
+    def research_only(self) -> bool:
+        return True
+
+
+@dataclass(frozen=True)
+class RiskAwareDecisionAssessment:
+    """Combined research decision and persistent account-risk assessment."""
+    market_decision: DecisionGateAssessment
+    risk: RiskAssessment
+    action: str
+    direction: str
     reasons: tuple[str, ...]
 
     @property
@@ -103,4 +130,84 @@ def evaluate_market_decision(
     return DecisionGateAssessment(
         route, route.action, route.direction, estimated_cost, ratio,
         route.reasons,
+    )
+
+
+def evaluate_market_decision_with_risk(
+    candidates: list[StrategyCandidate],
+    symbol: str,
+    now: datetime,
+    quality: MarketQuality,
+    risk_request: RiskRequest,
+    state_store: RiskStateStore,
+    route_config: RouteConfig | None = None,
+    gate_config: MarketGateConfig | None = None,
+    risk_config: RiskConfig | None = None,
+) -> RiskAwareDecisionAssessment:
+    """Apply market and strategy gates, then persistent account-risk controls.
+
+    The caller must supply current account equity, open risk, open positions,
+    and candidate consensus facts in risk_request. Persistent daily/weekly
+    starting equity and realized P&L are loaded by the risk controller.
+
+    This remains a research-only decision. An allowed risk assessment is not
+    an order instruction or execution authorization.
+    """
+    market_decision = evaluate_market_decision(
+        candidates=candidates,
+        symbol=symbol,
+        now=now,
+        quality=quality,
+        route_config=route_config,
+        gate_config=gate_config,
+    )
+
+    if market_decision.action not in {"BUY", "SELL"}:
+        risk = RiskAssessment(
+            allowed=False,
+            approved_risk_cash=0.0,
+            approved_risk_pct=0.0,
+            remaining_open_risk_cash=0.0,
+            reasons=("market_or_strategy_decision_not_actionable",),
+        )
+        return RiskAwareDecisionAssessment(
+            market_decision=market_decision,
+            risk=risk,
+            action="WAIT",
+            direction="NEUTRAL",
+            reasons=tuple(dict.fromkeys(
+                market_decision.reasons + risk.reasons
+            )),
+        )
+
+    risk = evaluate_risk_with_persistent_state(
+        request=risk_request,
+        state_store=state_store,
+        now=now,
+        config=risk_config,
+    )
+
+    if not risk.allowed:
+        return RiskAwareDecisionAssessment(
+            market_decision=market_decision,
+            risk=risk,
+            action="WAIT",
+            direction="NEUTRAL",
+            reasons=tuple(dict.fromkeys(
+                market_decision.reasons
+                + risk.reasons
+                + ("persistent_account_risk_veto_research_only",)
+            )),
+        )
+
+    return RiskAwareDecisionAssessment(
+        market_decision=market_decision,
+        risk=risk,
+        action=market_decision.action,
+        direction=market_decision.direction,
+        reasons=tuple(dict.fromkeys(
+            market_decision.reasons
+            + risk.reasons
+            + ("risk_checked_research_signal_not_execution_authority",)
+        )),
     )
