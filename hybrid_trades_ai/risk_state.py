@@ -2,6 +2,7 @@
 """Persistent, account-bound risk state.
 
 Research-only storage. This module does not connect to MT5 or execute trades.
+Recovery is explicit, audited, and permanently locked pending separate review.
 """
 
 from dataclasses import asdict, dataclass
@@ -11,13 +12,15 @@ import json
 import math
 import os
 from pathlib import Path
+import shutil
 import tempfile
 from zoneinfo import ZoneInfo
 
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 TIMEZONE_NAME = "Africa/Johannesburg"
 SAST = ZoneInfo(TIMEZONE_NAME)
+RECOVERY_CONFIRMATION = "I UNDERSTAND THIS LOCKS TRADING"
 
 
 class RiskStateError(RuntimeError):
@@ -37,6 +40,7 @@ class RiskState:
     weekly_net_pnl: float
     daily_locked: bool
     weekly_locked: bool
+    recovery_locked: bool
     initialized_at: str
     last_updated: str
 
@@ -115,7 +119,7 @@ def account_fingerprint(
 
 
 class RiskStateStore:
-    """Read and write persistent risk state for one explicitly labelled account."""
+    """Persistent risk state for one explicitly labelled account."""
 
     _FIELDS = {
         "schema_version",
@@ -129,6 +133,7 @@ class RiskStateStore:
         "weekly_net_pnl",
         "daily_locked",
         "weekly_locked",
+        "recovery_locked",
         "initialized_at",
         "last_updated",
     }
@@ -146,9 +151,12 @@ class RiskStateStore:
             server,
             currency,
         )
+        self.audit_path = self.path.with_name(
+            self.path.name + ".recovery-audit.jsonl"
+        )
 
     def initialize(self, equity: float, now: datetime) -> RiskState:
-        """Explicitly initialize a new state; never overwrite an existing file."""
+        """Initialize a new state; never overwrite an existing file."""
         if self.path.exists():
             raise RiskStateError(
                 "Risk state already exists; initialization cannot overwrite it"
@@ -176,6 +184,7 @@ class RiskStateStore:
             weekly_net_pnl=0.0,
             daily_locked=False,
             weekly_locked=False,
+            recovery_locked=False,
             initialized_at=local_now,
             last_updated=local_now,
         )
@@ -184,7 +193,7 @@ class RiskStateStore:
         return state
 
     def load(self) -> RiskState:
-        """Load and strictly validate existing state; never initialize implicitly."""
+        """Load and strictly validate existing state."""
         if not self.path.exists():
             raise RiskStateError(
                 "Risk state is missing; explicit recovery required"
@@ -234,7 +243,7 @@ class RiskStateStore:
         for name in ("daily_net_pnl", "weekly_net_pnl"):
             raw[name] = _valid_money(name, raw[name])
 
-        for name in ("daily_locked", "weekly_locked"):
+        for name in ("daily_locked", "weekly_locked", "recovery_locked"):
             if type(raw[name]) is not bool:
                 raise RiskStateError(f"{name} must be a boolean")
 
@@ -253,6 +262,138 @@ class RiskStateStore:
             raise RiskStateError("last_updated precedes initialization")
 
         return RiskState(**raw)
+
+    def recover(
+        self,
+        equity: float,
+        now: datetime,
+        *,
+        reason: str,
+        confirmation: str,
+    ) -> RiskState:
+        """Recover missing/corrupt state into a locked state.
+
+        A checksum-valid existing file cannot be overwritten.
+        Corrupted source bytes are preserved in a separate backup.
+        """
+        if confirmation != RECOVERY_CONFIRMATION:
+            raise RiskStateError("Explicit recovery confirmation is required")
+
+        reason = _valid_text("reason", reason)
+        starting_equity = _valid_money("equity", equity, positive=True)
+        now = _aware_datetime("now", now)
+
+        if self.path.exists():
+            try:
+                existing = json.loads(
+                    self.path.read_text(encoding="utf-8")
+                )
+            except (OSError, UnicodeError, json.JSONDecodeError):
+                existing = None
+
+            if isinstance(existing, dict):
+                existing_checksum = existing.get("checksum")
+                payload = {
+                    key: value
+                    for key, value in existing.items()
+                    if key != "checksum"
+                }
+
+                try:
+                    integrity_valid = (
+                        isinstance(existing_checksum, str)
+                        and existing_checksum == _checksum(payload)
+                    )
+                except (TypeError, ValueError):
+                    integrity_valid = False
+
+                if integrity_valid:
+                    raise RiskStateError(
+                        "A checksum-valid state exists; recovery is refused"
+                    )
+
+            source_status = "corrupted"
+        else:
+            source_status = "missing"
+
+        daily_key, weekly_key = period_keys(now)
+        local_now = now.astimezone(SAST).isoformat()
+
+        backup_path = None
+        if source_status == "corrupted":
+            backup_path = self._preserve_corrupt_file(now)
+
+        audit_record = {
+            "event": "risk_state_recovery",
+            "source_status": source_status,
+            "account_fingerprint": self.fingerprint,
+            "reason": reason,
+            "timestamp": local_now,
+            "backup_path": str(backup_path) if backup_path else None,
+            "recovery_locked": True,
+        }
+        self._append_audit(audit_record)
+
+        recovered = RiskState(
+            schema_version=SCHEMA_VERSION,
+            account_fingerprint=self.fingerprint,
+            timezone=TIMEZONE_NAME,
+            daily_period=daily_key,
+            weekly_period=weekly_key,
+            daily_start_equity=starting_equity,
+            weekly_start_equity=starting_equity,
+            daily_net_pnl=0.0,
+            weekly_net_pnl=0.0,
+            daily_locked=True,
+            weekly_locked=True,
+            recovery_locked=True,
+            initialized_at=local_now,
+            last_updated=local_now,
+        )
+
+        self._write(recovered, allow_replace=(source_status == "corrupted"))
+        return recovered
+
+    def _preserve_corrupt_file(self, now: datetime) -> Path:
+        """Copy corrupted bytes to a unique backup without modifying source."""
+        timestamp = now.astimezone(SAST).strftime("%Y%m%dT%H%M%S%f")
+        base = self.path.with_name(
+            f"{self.path.name}.corrupt.{timestamp}"
+        )
+
+        for index in range(1000):
+            destination = (
+                base if index == 0
+                else base.with_name(f"{base.name}.{index}")
+            )
+            try:
+                with self.path.open("rb") as source:
+                    with destination.open("xb") as backup:
+                        shutil.copyfileobj(source, backup)
+                        backup.flush()
+                        os.fsync(backup.fileno())
+                return destination
+            except FileExistsError:
+                continue
+            except OSError as exc:
+                raise RiskStateError(
+                    "Could not preserve corrupted risk state"
+                ) from exc
+
+        raise RiskStateError("Could not create a unique corruption backup")
+
+    def _append_audit(self, record: dict) -> None:
+        """Append and flush a recovery audit event."""
+        try:
+            self.audit_path.parent.mkdir(parents=True, exist_ok=True)
+            with self.audit_path.open("a", encoding="utf-8") as audit:
+                audit.write(_canonical_json(record) + "\n")
+                audit.flush()
+                os.fsync(audit.fileno())
+        except (OSError, TypeError, ValueError) as exc:
+            raise RiskStateError(
+                "Could not write recovery audit record; recovery aborted"
+            ) from exc
 
     def record_realized_pnl(
         self,
@@ -274,30 +415,33 @@ class RiskStateStore:
         now = _aware_datetime("now", now)
         local_now = now.astimezone(SAST)
 
-        try:
-            daily_key, weekly_key = period_keys(now)
-        except (TypeError, ValueError) as exc:
-            raise RiskStateError(f"Invalid update time: {exc}") from exc
-
+        daily_key, weekly_key = period_keys(now)
         previous = self.load()
         previous_updated = datetime.fromisoformat(previous.last_updated)
 
         if local_now < previous_updated:
-            raise RiskStateError("Clock moved backwards: update timestamp regression")
+            raise RiskStateError(
+                "Clock moved backwards: update timestamp regression"
+            )
 
         if daily_key < previous.daily_period:
-            raise RiskStateError("Clock moved backwards: daily period regression")
+            raise RiskStateError(
+                "Clock moved backwards: daily period regression"
+            )
 
         if weekly_key < previous.weekly_period:
-            raise RiskStateError("Clock moved backwards: weekly period regression")
+            raise RiskStateError(
+                "Clock moved backwards: weekly period regression"
+            )
 
         daily_changed = daily_key != previous.daily_period
         weekly_changed = weekly_key != previous.weekly_period
 
         if weekly_changed and not daily_changed:
-            raise RiskStateError("Inconsistent daily and weekly period change")
+            raise RiskStateError(
+                "Inconsistent daily and weekly period change"
+            )
 
-        # Daily rollover affects only the daily ledger.
         if daily_changed:
             daily_start = current_equity
             daily_pnl = pnl_change
@@ -307,7 +451,6 @@ class RiskStateStore:
             daily_pnl = previous.daily_net_pnl + pnl_change
             daily_locked = previous.daily_locked
 
-        # Weekly rollover affects only the weekly ledger.
         if weekly_changed:
             weekly_start = current_equity
             weekly_pnl = pnl_change
@@ -335,6 +478,7 @@ class RiskStateStore:
             weekly_net_pnl=weekly_pnl,
             daily_locked=daily_locked,
             weekly_locked=weekly_locked,
+            recovery_locked=previous.recovery_locked,
             initialized_at=previous.initialized_at,
             last_updated=local_now.isoformat(),
         )
@@ -376,7 +520,9 @@ class RiskStateStore:
                 os.fsync(temporary.fileno())
 
             if self.path.exists() and not allow_replace:
-                raise RiskStateError("Refusing to overwrite existing risk state")
+                raise RiskStateError(
+                    "Refusing to overwrite existing risk state"
+                )
 
             os.replace(temporary_path, self.path)
             temporary_path = None
@@ -384,7 +530,9 @@ class RiskStateStore:
         except RiskStateError:
             raise
         except OSError as exc:
-            raise RiskStateError("Could not safely write risk state") from exc
+            raise RiskStateError(
+                "Could not safely write risk state"
+            ) from exc
         finally:
             if temporary_path is not None:
                 try:
