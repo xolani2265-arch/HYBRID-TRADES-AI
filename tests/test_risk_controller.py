@@ -143,3 +143,35 @@ def test_single_engine_cap_cannot_exceed_per_entry_cap():
         evaluate_risk(request(), RiskConfig(
             max_risk_per_entry_pct=0.002, single_engine_max_risk_pct=0.003
         ))
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"equity": True},
+        {"daily_net_pnl": False},
+        {"open_risk_cash": True},
+        {"open_position_count": True},
+        {"consensus_count": True},
+        {"market_safety_passed": 1},
+        {"single_engine_strict_confirmation": 1},
+        {"duplicate_setup": 0},
+    ],
+)
+def test_boolean_or_non_boolean_request_types_are_rejected(overrides):
+    with pytest.raises(ValueError):
+        evaluate_risk(request(**overrides))
+
+
+@pytest.mark.parametrize(
+    "config",
+    [
+        RiskConfig(max_risk_per_entry_pct=True),
+        RiskConfig(single_engine_max_risk_pct=True),
+        RiskConfig(max_open_positions=True),
+        RiskConfig(daily_profit_target_usd=True),
+    ],
+)
+def test_boolean_risk_configuration_values_are_rejected(config):
+    with pytest.raises(ValueError):
+        evaluate_risk(request(), config)
