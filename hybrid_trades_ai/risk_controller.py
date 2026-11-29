@@ -1,10 +1,19 @@
+
 """Deterministic account-risk gate for adaptive multi-entry strategies.
 
 This module calculates a cash risk budget only. It does not calculate broker
 volume, submit orders, or authorize live trading.
 """
-from dataclasses import dataclass
+
+from dataclasses import dataclass, replace
+from datetime import datetime
 from math import isfinite
+
+from hybrid_trades_ai.risk_state import (
+    RiskStateError,
+    RiskStateStore,
+    period_keys,
+)
 
 
 @dataclass(frozen=True)
@@ -199,3 +208,94 @@ def evaluate_risk(
         remaining_cash,
         ("risk_budget_approved_not_an_order_authorization",),
     )
+
+
+def _blocked_assessment(reason: str, remaining_cash: float = 0.0) -> RiskAssessment:
+    """Return a zero-risk denial for a persistent-state safety failure."""
+    return RiskAssessment(
+        allowed=False,
+        approved_risk_cash=0.0,
+        approved_risk_pct=0.0,
+        remaining_open_risk_cash=remaining_cash,
+        reasons=(reason,),
+    )
+
+
+def evaluate_risk_with_persistent_state(
+    request: RiskRequest,
+    state_store: RiskStateStore,
+    now: datetime,
+    config: RiskConfig | None = None,
+) -> RiskAssessment:
+    """Evaluate risk only when the persistent account state is trustworthy.
+
+    The persistent state is authoritative for daily/weekly starting equity
+    and realized P&L. Missing, invalid, stale or locked state fails closed.
+
+    This is a research-only approval calculation, not an order authorization.
+    """
+    cfg = RiskConfig() if config is None else config
+
+    _validate_config(cfg)
+    _validate_request(request)
+
+    if not isinstance(state_store, RiskStateStore):
+        raise ValueError("state_store must be a RiskStateStore instance")
+
+    if not isinstance(now, datetime) or now.tzinfo is None or now.utcoffset() is None:
+        raise ValueError("now must be a timezone-aware datetime")
+
+    remaining_cash = max(
+        0.0,
+        request.equity * cfg.max_combined_open_risk_pct
+        - request.open_risk_cash,
+    )
+
+    try:
+        state = state_store.load()
+    except RiskStateError:
+        return _blocked_assessment(
+            "persistent_risk_state_unavailable",
+            remaining_cash,
+        )
+
+    current_daily_period, current_weekly_period = period_keys(now)
+
+    if (
+        state.daily_period != current_daily_period
+        or state.weekly_period != current_weekly_period
+    ):
+        return _blocked_assessment(
+            "persistent_risk_state_period_stale",
+            remaining_cash,
+        )
+
+    if state.recovery_locked:
+        return _blocked_assessment(
+            "persistent_recovery_lock_active",
+            remaining_cash,
+        )
+
+    if state.daily_locked:
+        return _blocked_assessment(
+            "persistent_daily_lock_active",
+            remaining_cash,
+        )
+
+    if state.weekly_locked:
+        return _blocked_assessment(
+            "persistent_weekly_lock_active",
+            remaining_cash,
+        )
+
+    # Do not trust caller-supplied daily/weekly ledger values.
+    # Use the validated persistent account state instead.
+    authoritative_request = replace(
+        request,
+        daily_start_equity=state.daily_start_equity,
+        weekly_start_equity=state.weekly_start_equity,
+        daily_net_pnl=state.daily_net_pnl,
+        weekly_net_pnl=state.weekly_net_pnl,
+    )
+
+    return evaluate_risk(authoritative_request, cfg)
